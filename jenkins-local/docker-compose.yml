@@ -1,0 +1,54 @@
+name: jenkins-local
+
+services:
+  jenkins:
+    build: .
+    container_name: jenkins
+    # root : necessaire pour utiliser le socket Docker de Docker Desktop (usage local uniquement)
+    user: root
+    ports:
+      - "127.0.0.1:8090:8080"
+    environment:
+      # Autorise git a lire le depot monte depuis Windows
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: "*"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - m2_cache:/root/.m2
+      - npm_cache:/root/.npm
+      - tools_cache:/root/.cache
+      # Le projet (dossier parent), en lecture seule : c'est le depot Git du job
+      - ..:/source/EcomFlow:ro
+    networks:
+      - cicd
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    ports:
+      - "127.0.0.1:9000:9000"
+    environment:
+      SONAR_SEARCH_JAVAADDITIONALOPTS: "-Dnode.store.allow_mmap=false"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    networks:
+      - cicd
+
+volumes:
+  jenkins_home:
+  m2_cache:
+  npm_cache:
+  tools_cache:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+
+networks:
+  cicd:
+    driver: bridge
