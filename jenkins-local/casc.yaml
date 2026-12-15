@@ -1,0 +1,115 @@
+jenkins:
+  systemMessage: "EcomFlow CI/CD local - backend + frontend"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${JENKINS_ADMIN_PASSWORD:-admin}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: http://localhost:8090/
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: SonarQube
+        serverUrl: http://sonarqube:9000
+        credentialsId: sonar-token
+
+# Noms exacts attendus par les Jenkinsfile
+tool:
+  jdk:
+    installations:
+      - name: JDK17
+        home: /opt/jdk17
+  maven:
+    installations:
+      - name: Maven-3.9
+        home: /opt/maven
+  nodejs:
+    installations:
+      - name: NodeJS-24
+        home: /opt/node24
+  sonarRunnerInstallation:
+    installations:
+      - name: SonarScanner
+        properties:
+          - installSource:
+              installers:
+                - sonarRunnerInstaller:
+                    id: "7.0.2.4839"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: sonar-token
+              description: Token SonarQube
+              secret: "${SONAR_TOKEN:-changeme}"
+          - string:
+              scope: GLOBAL
+              id: staging-db-password
+              description: Mot de passe PostgreSQL staging
+              secret: "${STAGING_DB_PASSWORD:-changeme-db}"
+          - string:
+              scope: GLOBAL
+              id: staging-jwt-secret
+              description: Cle JWT staging
+              secret: "${STAGING_JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}"
+
+jobs:
+  - script: |
+      pipelineJob('ecomflow-backend') {
+        description('Backend Spring Boot : CHECKOUT > BUILD > QUALITY > SECURITY > DEPLOY')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('file:///source/EcomFlow') }
+                branch('*/master')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }
+      pipelineJob('ecomflow-frontend') {
+        description('Frontend React/Vite : CHECKOUT > BUILD > QUALITY > SECURITY > DEPLOY')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('file:///source/EcomFlow') }
+                branch('*/master')
+              }
+            }
+            scriptPath('ecommerce-frontend/Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }
+      pipelineJob('ecomflow-all') {
+        description('Lance le backend puis le frontend (le frontend a besoin du reseau staging du backend)')
+        definition {
+          cps {
+            sandbox(true)
+            script('''
+              pipeline {
+                agent any
+                stages {
+                  stage('BACKEND')  { steps { build job: 'ecomflow-backend' } }
+                  stage('FRONTEND') { steps { build job: 'ecomflow-frontend' } }
+                }
+              }
+            ''')
+          }
+        }
+      }

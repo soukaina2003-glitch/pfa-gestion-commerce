@@ -13,6 +13,11 @@ services:
       GIT_CONFIG_COUNT: "1"
       GIT_CONFIG_KEY_0: safe.directory
       GIT_CONFIG_VALUE_0: "*"
+      # Valeurs lues par casc.yaml (generees dans .env par start.ps1)
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-admin}
+      SONAR_TOKEN: ${SONAR_TOKEN:-changeme}
+      STAGING_DB_PASSWORD: ${STAGING_DB_PASSWORD:-changeme-db}
+      STAGING_JWT_SECRET: ${STAGING_JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -33,6 +38,8 @@ services:
       - "127.0.0.1:9000:9000"
     environment:
       SONAR_SEARCH_JAVAADDITIONALOPTS: "-Dnode.store.allow_mmap=false"
+      # Autorise le webhook vers Jenkins (reseau Docker prive) pour waitForQualityGate
+      SONAR_VALIDATEWEBHOOKS: "false"
     volumes:
       - sonarqube_data:/opt/sonarqube/data
       - sonarqube_extensions:/opt/sonarqube/extensions

@@ -26,7 +26,7 @@ pipeline {
         string(name: 'STAGING_BACKEND_NETWORK', defaultValue: 'ecommerce-staging_staging', description: 'Réseau Docker externe du backend staging.')
         string(name: 'STAGING_BACKEND_API_URL', defaultValue: 'http://backend:8080', description: 'URL du service backend joignable depuis le conteneur frontend.')
         string(name: 'FRONTEND_STAGING_PORT', defaultValue: '8082', description: 'Port local exposé pour le frontend staging.')
-        string(name: 'STAGING_HEALTH_HOST', defaultValue: '127.0.0.1', description: 'Hôte utilisé par Jenkins pour tester le frontend staging (host.docker.internal si Jenkins tourne dans Docker).')
+        string(name: 'STAGING_HEALTH_HOST', defaultValue: 'host.docker.internal', description: 'Hôte utilisé par Jenkins pour tester le frontend staging (host.docker.internal si Jenkins tourne dans Docker).')
     }
 
     environment {
