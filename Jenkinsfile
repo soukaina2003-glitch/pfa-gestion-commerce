@@ -90,6 +90,9 @@ pipeline {
             options {
                 timeout(time: 25, unit: 'MINUTES')
             }
+            tools {
+                jdk 'JDK21'
+            }
             steps {
                 script {
                     withSonarQubeEnv(params.SONARQUBE_SERVER) {
