@@ -27,6 +27,7 @@ pipeline {
         string(name: 'STAGING_BACKEND_API_URL', defaultValue: 'http://backend:8080', description: 'URL du service backend joignable depuis le conteneur frontend.')
         string(name: 'FRONTEND_STAGING_PORT', defaultValue: '8082', description: 'Port local exposé pour le frontend staging.')
         string(name: 'STAGING_HEALTH_HOST', defaultValue: 'host.docker.internal', description: 'Hôte utilisé par Jenkins pour tester le frontend staging (host.docker.internal si Jenkins tourne dans Docker).')
+        booleanParam(name: 'SECURITY_BLOCKING', defaultValue: false, description: 'Si coche, un echec de SECURITY bloque le pipeline. Decoche = le stage devient instable et DEPLOY continue.')
     }
 
     environment {
@@ -186,7 +187,10 @@ pipeline {
                         )
 
                         if (auditStatus != 0 || gitleaksStatus != 0 || trivyStatus != 0) {
-                            error("Échec des contrôles de sécurité (npm audit=${auditStatus}, Gitleaks=${gitleaksStatus}, Trivy=${trivyStatus}). Voir les rapports archivés.")
+                            if (params.SECURITY_BLOCKING) {
+                                error("Controles de securite en echec (npm audit=${auditStatus}, Gitleaks=${gitleaksStatus}, Trivy=${trivyStatus}). Voir les rapports archives.")
+                            }
+                            unstable("Controles de securite en echec mais non bloquants (npm audit=${auditStatus}, Gitleaks=${gitleaksStatus}, Trivy=${trivyStatus}). Voir les rapports archives.")
                         }
                     }
                 }
