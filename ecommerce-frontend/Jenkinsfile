@@ -30,8 +30,6 @@ pipeline {
     }
 
     environment {
-        FRONTEND_IMAGE = ''
-        FRONTEND_DIR = ''
         DOCKER_BUILDKIT = '1'
         STAGING_COMPOSE_FILE = 'docker-compose.staging.yml'
     }
