@@ -39,6 +39,7 @@ pipeline {
         string(name: 'STAGING_JWT_CREDENTIALS_ID', defaultValue: 'staging-jwt-secret', description: 'ID Jenkins secret text de la clé JWT staging.')
         string(name: 'NVD_API_KEY_CREDENTIALS_ID', defaultValue: '', description: 'ID Jenkins secret text NVD (optionnel; améliore la limite API).')
         booleanParam(name: 'SECURITY_BLOCKING', defaultValue: false, description: 'Si coche, un echec de SECURITY bloque le pipeline. Decoche = le stage devient instable et DEPLOY continue.')
+        booleanParam(name: 'RUN_DEPENDENCY_CHECK', defaultValue: false, description: 'Lancer Dependency-Check meme sans cle NVD (tres lent, plus de 30 minutes).')
     }
 
     environment {
@@ -129,8 +130,11 @@ pipeline {
                         withCredentials([string(credentialsId: params.NVD_API_KEY_CREDENTIALS_ID, variable: 'NVD_API_KEY')]) {
                             dependencyCheckStatus = runMaven('org.owasp:dependency-check-maven:12.1.0:check', true)
                         }
-                    } else {
+                    } else if (params.RUN_DEPENDENCY_CHECK) {
                         dependencyCheckStatus = runMaven('org.owasp:dependency-check-maven:12.1.0:check', true)
+                    } else {
+                        echo 'Dependency-Check ignore : aucune cle NVD (tres lent sans cle). Renseignez NVD_API_KEY_CREDENTIALS_ID ou cochez RUN_DEPENDENCY_CHECK.'
+                        dependencyCheckStatus = 0
                     }
 
                     int gitleaksStatus = runCommand(
