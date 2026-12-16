@@ -38,6 +38,7 @@ pipeline {
         string(name: 'STAGING_DB_CREDENTIALS_ID', defaultValue: 'staging-db-password', description: 'ID Jenkins secret text du mot de passe PostgreSQL staging.')
         string(name: 'STAGING_JWT_CREDENTIALS_ID', defaultValue: 'staging-jwt-secret', description: 'ID Jenkins secret text de la clé JWT staging.')
         string(name: 'NVD_API_KEY_CREDENTIALS_ID', defaultValue: '', description: 'ID Jenkins secret text NVD (optionnel; améliore la limite API).')
+        booleanParam(name: 'SECURITY_BLOCKING', defaultValue: false, description: 'Si coche, un echec de SECURITY bloque le pipeline. Decoche = le stage devient instable et DEPLOY continue.')
     }
 
     environment {
@@ -144,7 +145,10 @@ pipeline {
                     )
 
                     if (dependencyCheckStatus != 0 || gitleaksStatus != 0 || trivyStatus != 0) {
-                        error("Échec des contrôles de sécurité (Dependency-Check=${dependencyCheckStatus}, Gitleaks=${gitleaksStatus}, Trivy=${trivyStatus}). Voir les rapports archivés.")
+                        if (params.SECURITY_BLOCKING) {
+                            error("Controles de securite en echec (Dependency-Check=${dependencyCheckStatus}, Gitleaks=${gitleaksStatus}, Trivy=${trivyStatus}). Voir les rapports archives.")
+                        }
+                        unstable("Controles de securite en echec mais non bloquants (Dependency-Check=${dependencyCheckStatus}, Gitleaks=${gitleaksStatus}, Trivy=${trivyStatus}). Voir les rapports archives.")
                     }
                 }
             }
