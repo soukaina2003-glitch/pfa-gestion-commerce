@@ -41,6 +41,13 @@ RUN jenkins-plugin-cli --plugins \
     workflow-aggregator git credentials-binding junit sonar nodejs timestamper \
     pipeline-stage-view configuration-as-code job-dsl
 
+# Module buildx requis par docker build (BuildKit)
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends docker-buildx-plugin \
+ && rm -rf /var/lib/apt/lists/*
+USER jenkins
+
 # Pas d'assistant de demarrage : tout est configure par casc.yaml
 ENV JAVA_OPTS="-Djenkins.install.runSetupWizard=false"
 ENV CASC_JENKINS_CONFIG=/usr/share/jenkins/ref/casc/casc.yaml
