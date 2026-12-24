@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: backend}
+data: {SPRING_PROFILES_ACTIVE: dev, DB_HOST: postgres, DB_PORT: "5432", DB_NAME: ecommerce, REDIS_HOST: redis, REDIS_PORT: "6379", SPRING_JPA_SHOW_SQL: "false"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: backend}
+spec:
+  selector: {matchLabels: {app: backend}}
+  strategy: {rollingUpdate: {maxUnavailable: 0}}
+  template:
+    metadata: {labels: {app: backend}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: backend
+          image: __IMAGE__
+          ports: [{containerPort: 8080}]
+          envFrom: [{configMapRef: {name: backend}}, {secretRef: {name: app-secrets}}]
+          startupProbe: {httpGet: {path: /actuator/health/liveness, port: 8080}, periodSeconds: 5, failureThreshold: 40}
+          livenessProbe: {httpGet: {path: /actuator/health/liveness, port: 8080}}
+          readinessProbe: {httpGet: {path: /actuator/health/readiness, port: 8080}}
+          resources: {requests: {cpu: 150m, memory: 384Mi}, limits: {memory: 768Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: backend, labels: {app: backend}}
+spec: {selector: {app: backend}, ports: [{name: http, port: 8080}]}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: backend}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: backend}
+  minReplicas: __MIN__
+  maxReplicas: 4
+  metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: backend, labels: {release: monitoring}}
+spec:
+  selector: {matchLabels: {app: backend}}
+  endpoints: [{port: http, path: /actuator/prometheus, interval: 15s}]
