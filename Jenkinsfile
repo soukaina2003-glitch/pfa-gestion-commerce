@@ -19,6 +19,11 @@ def runCommand(String unixCommand, String windowsCommand, boolean returnStatus =
 pipeline {
     agent any
 
+    triggers {
+        githubPush()
+        pollSCM('H/2 * * * *')
+    }
+
     options {
         disableConcurrentBuilds()
         timeout(time: 60, unit: 'MINUTES')
@@ -32,19 +37,13 @@ pipeline {
 
     parameters {
         string(name: 'SONARQUBE_SERVER', defaultValue: 'SonarQube', description: 'Nom du serveur configuré dans Jenkins > SonarQube installations.')
-        string(name: 'REGISTRY_CREDENTIALS_ID', defaultValue: '', description: 'ID Jenkins username/password du registre; vide = ne pas publier.')
-        string(name: 'REGISTRY_URL', defaultValue: 'docker.io', description: 'Hôte du registre Docker.')
-        string(name: 'REGISTRY_IMAGE', defaultValue: '', description: 'Chemin image distant, par exemple mon-compte/ecommerce-backend.')
-        string(name: 'STAGING_DB_CREDENTIALS_ID', defaultValue: 'staging-db-password', description: 'ID Jenkins secret text du mot de passe PostgreSQL staging.')
-        string(name: 'STAGING_JWT_CREDENTIALS_ID', defaultValue: 'staging-jwt-secret', description: 'ID Jenkins secret text de la clé JWT staging.')
         string(name: 'NVD_API_KEY_CREDENTIALS_ID', defaultValue: '', description: 'ID Jenkins secret text NVD (optionnel; améliore la limite API).')
-        booleanParam(name: 'SECURITY_BLOCKING', defaultValue: false, description: 'Si coche, un echec de SECURITY bloque le pipeline. Decoche = le stage devient instable et DEPLOY continue.')
+        booleanParam(name: 'SECURITY_BLOCKING', defaultValue: true, description: 'Si coche, un echec de SECURITY bloque le pipeline. Decoche = le stage devient instable et DEPLOY continue.')
         booleanParam(name: 'RUN_DEPENDENCY_CHECK', defaultValue: false, description: 'Lancer Dependency-Check meme sans cle NVD (tres lent, plus de 30 minutes).')
     }
 
     environment {
         DOCKER_BUILDKIT = '1'
-        STAGING_COMPOSE_FILE = 'docker-compose.staging.yml'
         NVD_API_KEY = ''
     }
 
@@ -164,59 +163,26 @@ pipeline {
         }
 
         stage('DEPLOY') {
-            options {
-                timeout(time: 20, unit: 'MINUTES')
-            }
             steps {
                 script {
-                    String imageTag = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(12)}"
-                    runCommand(
-                        "docker build --tag \"${env.BACKEND_IMAGE}\" .",
-                        "docker build --tag \"${env.BACKEND_IMAGE}\" ."
-                    )
-
-                    if (params.REGISTRY_CREDENTIALS_ID?.trim()) {
-                        if (!params.REGISTRY_IMAGE?.trim()) {
-                            error('REGISTRY_IMAGE est obligatoire lorsque REGISTRY_CREDENTIALS_ID est configuré.')
-                        }
-                        String registry = params.REGISTRY_URL.trim().replaceAll('/+$', '')
-                        String remoteImage = "${registry}/${params.REGISTRY_IMAGE.trim()}:${imageTag}"
-                        runCommand(
-                            "docker tag \"${env.BACKEND_IMAGE}\" \"${remoteImage}\"",
-                            "docker tag \"${env.BACKEND_IMAGE}\" \"${remoteImage}\""
-                        )
-                        withCredentials([usernamePassword(credentialsId: params.REGISTRY_CREDENTIALS_ID, usernameVariable: 'REGISTRY_USERNAME', passwordVariable: 'REGISTRY_PASSWORD')]) {
-                            withEnv(["REGISTRY_URL=${registry}", "REGISTRY_IMAGE=${remoteImage}", "DOCKER_CONFIG=${env.WORKSPACE}/.docker-config"]) {
-                                runCommand(
-                                    'mkdir -p "$DOCKER_CONFIG" && printf \'%s\' "$REGISTRY_PASSWORD" | docker login "$REGISTRY_URL" --username "$REGISTRY_USERNAME" --password-stdin && docker push "$REGISTRY_IMAGE"',
-                                    'if not exist "%DOCKER_CONFIG%" mkdir "%DOCKER_CONFIG%" & echo %REGISTRY_PASSWORD%| docker login "%REGISTRY_URL%" --username "%REGISTRY_USERNAME%" --password-stdin && docker push "%REGISTRY_IMAGE%"'
-                                )
-                            }
-                        }
-                        env.BACKEND_IMAGE = remoteImage
-                    } else {
-                        echo 'REGISTRY_CREDENTIALS_ID absent : publication distante ignorée.'
-                    }
-
-                    if (!params.STAGING_DB_CREDENTIALS_ID?.trim() || !params.STAGING_JWT_CREDENTIALS_ID?.trim()) {
-                        error('Configurez les IDs Jenkins de credentials PostgreSQL et JWT pour le déploiement staging.')
-                    }
-                    withCredentials([
-                        string(credentialsId: params.STAGING_DB_CREDENTIALS_ID, variable: 'STAGING_DB_PASSWORD'),
-                        string(credentialsId: params.STAGING_JWT_CREDENTIALS_ID, variable: 'STAGING_JWT_SECRET')
-                    ]) {
-                        withEnv(["BACKEND_IMAGE=${env.BACKEND_IMAGE}"]) {
-                            runCommand(
-                                'docker compose --file "$STAGING_COMPOSE_FILE" --project-name ecommerce-staging up --detach --wait --wait-timeout 180',
-                                'docker compose --file "%STAGING_COMPOSE_FILE%" --project-name ecommerce-staging up --detach --wait --wait-timeout 180'
-                            )
-                            runCommand(
-                                'docker compose --file "$STAGING_COMPOSE_FILE" --project-name ecommerce-staging ps',
-                                'docker compose --file "%STAGING_COMPOSE_FILE%" --project-name ecommerce-staging ps'
-                            )
-                        }
-                    }
+                    env.IMG = "${env.REGISTRY_PREFIX}/ecomflow-backend:${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(12)}"
                 }
+                sh 'docker build -t "$IMG" .'
+                sh 'trivy image --severity CRITICAL --exit-code 1 "$IMG"'
+                withCredentials([usernamePassword(credentialsId: 'registry', usernameVariable: 'U', passwordVariable: 'P')]) {
+                    sh 'echo "$P" | docker login "${REGISTRY_PREFIX%%/*}" -u "$U" --password-stdin && docker push "$IMG"'
+                }
+                sh 'sh ci/deploy.sh backend "$IMG" dev'
+                sh 'sh ci/deploy.sh backend "$IMG" recette'
+            }
+        }
+
+        stage('PRODUCTION') {
+            steps {
+                timeout(time: 15, unit: 'MINUTES') {
+                    input message: 'Déployer backend en production ?', ok: 'Déployer'
+                }
+                sh 'sh ci/deploy.sh backend "$IMG" prod'
             }
         }
     }

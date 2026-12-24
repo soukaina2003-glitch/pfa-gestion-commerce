@@ -8,3 +8,4 @@ dist-ssr
 reports
 .scannerwork
 npm-debug.log*
+coverage

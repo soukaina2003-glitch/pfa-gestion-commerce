@@ -1,4 +1,9 @@
 jenkins:
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: REGISTRY_PREFIX
+            value: "ghcr.io/${REGISTRY_USER}"
   systemMessage: "EcomFlow CI/CD local - backend + frontend"
   numExecutors: 2
   securityRealm:
@@ -55,16 +60,11 @@ credentials:
               id: sonar-token
               description: Token SonarQube
               secret: "${SONAR_TOKEN:-changeme}"
-          - string:
+          - usernamePassword:
               scope: GLOBAL
-              id: staging-db-password
-              description: Mot de passe PostgreSQL staging
-              secret: "${STAGING_DB_PASSWORD:-changeme-db}"
-          - string:
-              scope: GLOBAL
-              id: staging-jwt-secret
-              description: Cle JWT staging
-              secret: "${STAGING_JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}"
+              id: registry
+              username: "${REGISTRY_USER}"
+              password: "${REGISTRY_TOKEN}"
 
 jobs:
   - script: |
@@ -75,7 +75,7 @@ jobs:
             scm {
               git {
                 remote { url('file:///source/EcomFlow') }
-                branch('*/master')
+                branch('*/main')
               }
             }
             scriptPath('Jenkinsfile')
@@ -90,7 +90,7 @@ jobs:
             scm {
               git {
                 remote { url('file:///source/EcomFlow') }
-                branch('*/master')
+                branch('*/main')
               }
             }
             scriptPath('ecommerce-frontend/Jenkinsfile')

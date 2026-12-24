@@ -17,8 +17,9 @@ services:
       # Valeurs lues par casc.yaml (generees dans .env par start.ps1)
       JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-admin}
       SONAR_TOKEN: ${SONAR_TOKEN:-changeme}
-      STAGING_DB_PASSWORD: ${STAGING_DB_PASSWORD:-changeme-db}
-      STAGING_JWT_SECRET: ${STAGING_JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+      REGISTRY_USER: ${REGISTRY_USER:?en minuscules}
+      REGISTRY_TOKEN: ${REGISTRY_TOKEN:?}
+      KUBECONFIG: /source/EcomFlow/kubeconfig
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

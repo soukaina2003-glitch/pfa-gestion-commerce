@@ -20,8 +20,8 @@ WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 
 # Create a non-root user
-RUN addgroup -S spring && adduser -S spring -G spring
-USER spring:spring
+RUN addgroup -S -g 10001 spring && adduser -S -u 10001 spring -G spring
+USER 10001:10001
 
 # Expose port
 EXPOSE 8080

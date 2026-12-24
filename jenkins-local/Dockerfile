@@ -48,6 +48,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 USER jenkins
 
+USER root
+RUN curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/$(dpkg --print-architecture)/kubectl" && chmod +x /usr/local/bin/kubectl
+USER jenkins
+
 # Pas d'assistant de demarrage : tout est configure par casc.yaml
 ENV JAVA_OPTS="-Djenkins.install.runSetupWizard=false"
 ENV CASC_JENKINS_CONFIG=/usr/share/jenkins/ref/casc/casc.yaml

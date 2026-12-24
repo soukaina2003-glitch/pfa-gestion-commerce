@@ -33,3 +33,8 @@ build/
 
 ### Environment ###
 .env
+
+kubeconfig
+.terraform/
+*.tfstate*
+coverage/
