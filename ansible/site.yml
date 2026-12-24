@@ -1,0 +1,31 @@
+- hosts: all
+  become: true
+  gather_facts: false
+  environment: {KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
+  tasks:
+    - name: Attendre SSH
+      wait_for_connection: {timeout: 300}
+      become: false
+    - name: Paquets
+      apt: {name: [curl, openssl], update_cache: true}
+    - name: Installer k3s
+      shell: curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--tls-san {{ inventory_hostname }} --secrets-encryption" sh -
+      args: {creates: /usr/local/bin/k3s}
+    - name: Installer Helm
+      shell: curl -sfL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+      args: {creates: /usr/local/bin/helm}
+    - name: Copier les manifestes
+      copy: {src: "../{{ item }}", dest: /opt/ecomflow/}
+      loop: [k8s, monitoring]
+    - name: Plateforme et environnements
+      script: setup.sh
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+        SLACK_WEBHOOK_URL: "{{ lookup('env', 'SLACK_WEBHOOK_URL') }}"
+      no_log: true
+    - name: Récupérer le kubeconfig
+      fetch: {src: /etc/rancher/k3s/k3s.yaml, dest: ../kubeconfig, flat: true}
+    - name: Adresse publique dans le kubeconfig
+      delegate_to: localhost
+      become: false
+      replace: {path: ../kubeconfig, regexp: '127\.0\.0\.1', replace: "{{ inventory_hostname }}"}
