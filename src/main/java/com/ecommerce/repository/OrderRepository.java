@@ -25,10 +25,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Query("SELECT o FROM Order o JOIN o.user u WHERE " +
             "(:status IS NULL OR o.status = :status) " +
-            "AND (:search IS NULL OR LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%')) " +
-            "OR CAST(o.id AS string) LIKE CONCAT('%', :search, '%')) " +
-            "AND (:startDate IS NULL OR o.createdAt >= :startDate) " +
-            "AND (:endDate IS NULL OR o.createdAt <= :endDate)")
+            "AND (:search IS NULL OR LOWER(u.username) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
+            "OR CAST(o.id AS string) LIKE CONCAT('%', CAST(:search AS string), '%')) " +
+            "AND (CAST(:startDate AS LocalDateTime) IS NULL OR o.createdAt >= :startDate) " +
+            "AND (CAST(:endDate AS LocalDateTime) IS NULL OR o.createdAt <= :endDate)")
     Page<Order> findByAdminFilters(
             @Param("status") Order.OrderStatus status,
             @Param("search") String search,
