@@ -49,7 +49,7 @@ RUN apt-get update \
 USER jenkins
 
 USER root
-RUN curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/$(dpkg --print-architecture)/kubectl" && chmod +x /usr/local/bin/kubectl
+COPY --from=registry.k8s.io/kubectl:v1.35.0 /bin/kubectl /usr/local/bin/kubectl
 USER jenkins
 
 # Pas d'assistant de demarrage : tout est configure par casc.yaml
