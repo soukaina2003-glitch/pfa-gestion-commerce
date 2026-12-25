@@ -1,42 +1,44 @@
+variable "location" { type = string }
+variable "rg" { type = string }
 variable "admin_cidr" { type = string }
-resource "aws_vpc" "this" {
-  cidr_block           = "10.20.0.0/16"
-  enable_dns_hostnames = true
+resource "azurerm_virtual_network" "this" {
+  name                = "ecomflow-vnet"
+  location            = var.location
+  resource_group_name = var.rg
+  address_space       = ["10.20.0.0/16"]
 }
-resource "aws_internet_gateway" "this" { vpc_id = aws_vpc.this.id }
-resource "aws_subnet" "public" {
-  vpc_id                  = aws_vpc.this.id
-  cidr_block              = "10.20.1.0/24"
-  map_public_ip_on_launch = true
+resource "azurerm_subnet" "this" {
+  name                 = "ecomflow-subnet"
+  resource_group_name  = var.rg
+  virtual_network_name = azurerm_virtual_network.this.name
+  address_prefixes     = ["10.20.1.0/24"]
 }
-resource "aws_route_table" "public" {
-  vpc_id = aws_vpc.this.id
-  route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.this.id
-  }
-}
-resource "aws_route_table_association" "public" {
-  subnet_id      = aws_subnet.public.id
-  route_table_id = aws_route_table.public.id
-}
-resource "aws_security_group" "node" {
-  vpc_id = aws_vpc.this.id
-  dynamic "ingress" {
-    for_each = { 22 = var.admin_cidr, 6443 = var.admin_cidr, 80 = "0.0.0.0/0", 443 = "0.0.0.0/0" }
+resource "azurerm_network_security_group" "this" {
+  name                = "ecomflow-nsg"
+  location            = var.location
+  resource_group_name = var.rg
+  dynamic "security_rule" {
+    for_each = {
+      ssh   = { port = "22", src = var.admin_cidr, prio = 100 }
+      api   = { port = "6443", src = var.admin_cidr, prio = 110 }
+      http  = { port = "80", src = "*", prio = 120 }
+      https = { port = "443", src = "*", prio = 130 }
+    }
     content {
-      from_port   = tonumber(ingress.key)
-      to_port     = tonumber(ingress.key)
-      protocol    = "tcp"
-      cidr_blocks = [ingress.value]
+      name                       = security_rule.key
+      priority                   = security_rule.value.prio
+      direction                  = "Inbound"
+      access                     = "Allow"
+      protocol                   = "Tcp"
+      source_port_range          = "*"
+      destination_port_range     = security_rule.value.port
+      source_address_prefix      = security_rule.value.src
+      destination_address_prefix = "*"
     }
   }
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
 }
-output "subnet_id" { value = aws_subnet.public.id }
-output "sg_id" { value = aws_security_group.node.id }
+resource "azurerm_subnet_network_security_group_association" "this" {
+  subnet_id                 = azurerm_subnet.this.id
+  network_security_group_id = azurerm_network_security_group.this.id
+}
+output "subnet_id" { value = azurerm_subnet.this.id }

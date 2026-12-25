@@ -7,7 +7,7 @@ flowchart LR
   Jenkins --> Sec[Gitleaks / Trivy]
   Jenkins -->|images| GHCR
   Jenkins -->|kubectl| K3s
-  Terraform -->|VPC, VM| AWS
+  Terraform -->|VNet, VM| Azure
   Ansible -->|installe| K3s
   subgraph K3s
     Traefik -->|TLS| dev & recette & prod
